@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Richard Bru | Patchable System</title>
+    <style>
+        /* --- RESET & VARS --- */
+        :root {
+            --bg-color: #1a1a1a;
+            --rack-bg: #121212;
+            --module-bg: #2a2a2a;
+            --text-color: #f0f0f0;
+            --accent-color: #ffffff;
+            --border-color: #666;
+            --screw-color: #b0b0b0;
+            
+            /* Cable Colors */
+            --cable-1: #ff3366; /* Pink */
+            --cable-2: #33cc33; /* Green */
+            --cable-3: #33ccff; /* Blue */
+            --cable-4: #ffcc00; /* Yellow */
+            --cable-5: #aa33ff; /* Purple */
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        body {
+            /* Minimalist Sans-Serif Stack */
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: var(--rack-bg);
+            color: var(--text-color);
+            line-height: 1.5;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            cursor: default;
+            letter-spacing: 0.5px;
+        }
+
+        a {
+            color: var(--cable-4);
+            text-decoration: none;
+            border-bottom: 1px dotted var(--cable-4);
+            transition: 0.2s;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+
+        a:hover {
+            color: #fff;
+            border-bottom: 1px solid #fff;
+            text-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
+        }
+
+        /* --- VIEWPORT WRAPPER --- */
+        #viewport {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            transform-origin: center center;
+            will-change: transform; 
+        }
+
+        /* --- RACK CONTAINER --- */
+        .rack-container {
+            position: absolute;
+            width: 1600px;
+            height: 1200px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            
+            /* Rail texture */
+            background-image: 
+                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            border: 4px solid #333; 
+            background-color: #0f0f0f;
+            cursor: grab;
+        }
+
+        .rack-container.grabbing {
+            cursor: grabbing;
+        }
+
+        /* --- CABLES (SVG LAYER) --- */
+        .cable-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5; 
+            pointer-events: none;
+        }
+
+        .cable-line {
+            fill: none;
+            stroke-width: 8;
+            stroke-linecap: round;
+            filter: drop-shadow(0px 5px 5px rgba(0,0,0,0.6));
+            transition: stroke-dashoffset 1s ease-out;
+            cursor: pointer;
+            pointer-events: stroke;
+            opacity: 0.9;
+        }
+
+        .cable-line:hover {
+            stroke-width: 12;
+            filter: drop-shadow(0px 0px 8px rgba(255,255,255,0.6));
+            opacity: 1;
+        }
+
+        /* --- MODULE STYLES --- */
+        .module {
+            background: var(--module-bg);
+            border: 2px solid var(--border-color);
+            padding: 2rem;
+            position: absolute;
+            z-index: 10;
+            box-shadow: 10px 10px 30px rgba(0,0,0,0.6);
+            width: 380px; 
+            min-height: 250px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+            cursor: grab;
+            
+            font-size: 1rem; 
+            
+            /* Screws Visuals */
+            background-image: 
+                radial-gradient(circle at 12px 12px, var(--screw-color) 3px, #000 4px, transparent 5px),
+                radial-gradient(circle at calc(100% - 12px) 12px, var(--screw-color) 3px, #000 4px, transparent 5px),
+                radial-gradient(circle at 12px calc(100% - 12px), var(--screw-color) 3px, #000 4px, transparent 5px),
+                radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), var(--screw-color) 3px, #000 4px, transparent 5px);
+        }
+
+        .module:active {
+            cursor: grabbing;
+            z-index: 100;
+        }
+
+        .module h2, .module h3 {
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 1.5rem;
+            border-bottom: 2px solid #555;
+            padding-bottom: 0.8rem;
+            color: #fff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 1.2rem; 
+            font-weight: 700;
+        }
+
+        /* --- POWER STATES --- */
+        .module-content {
+            opacity: 0.3;
+            filter: blur(3px) grayscale(100%);
+            transition: opacity 0.6s ease, filter 0.6s ease;
+            pointer-events: none;
+        }
+        
+        .module.patched {
+            border-color: #fff;
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.15);
+        }
+
+        .module.patched .module-content {
+            opacity: 1;
+            filter: blur(0) grayscale(0%);
+            pointer-events: auto;
+        }
+
+        .module.patched h2 {
+            text-shadow: 0 0 15px rgba(255, 255, 255, 0.8);
+            border-bottom-color: #fff;
+        }
+
+        .led {
+            width: 14px;
+            height: 14px;
+            background: #330000;
+            border-radius: 50%;
+            border: 2px solid #000;
+            box-shadow: inset 0 0 2px #000;
+            transition: background 0.2s;
+        }
+        .module.patched .led {
+            background: #ff0000;
+            box-shadow: 0 0 15px #ff0000, inset 0 0 4px #fff;
+        }
+
+        /* --- JACKS --- */
+        .jack-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.8rem;
+            color: #999;
+            font-weight: 600;
+        }
+
+        .jack {
+            display: inline-block; 
+            width: 32px; 
+            height: 32px;
+            border: 4px solid #888;
+            border-radius: 50%;
+            background: #111;
+            position: relative;
+            cursor: crosshair;
+            transition: transform 0.1s, border-color 0.2s;
+            box-shadow: inset 2px 2px 5px #000;
+            pointer-events: auto; 
+            z-index: 20;
+        }
+
+        .jack::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 14px; height: 14px;
+            background: #000;
+            border-radius: 50%;
+            border: 1px solid #333;
+            transition: background 0.2s, box-shadow 0.2s;
+        }
+
+        .jack.plugged {
+            border-color: #eee;
+        }
+        
+        .jack.plugged::after {
+            background: var(--plug-color, #fff);
+            box-shadow: 0 0 8px var(--plug-color, #fff);
+            border-color: rgba(255,255,255,0.5);
+        }
+
+        .jack:hover {
+            transform: scale(1.1);
+            border-color: #fff;
+        }
+
+        .jack.active-source {
+            border-color: #ffcc00;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 204, 0, 0.7); }
+            70% { box-shadow: 0 0 0 8px rgba(255, 204, 0, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 204, 0, 0); }
+        }
+
+        /* --- POSITIONS (3-Column Layout) --- */
+        /* Canvas 1600x1200. Center 800x600 */
+
+        /* LEFT COLUMN */
+        .module.profile { left: 100px; top: 200px; }
+        .module.club    { left: 100px; top: 800px; }
+
+        /* CENTER COLUMN */
+        .module.visual  { left: 610px; top: 100px; } 
+        .module.center  { 
+            left: 610px; top: 550px;
+            text-align: center; border-width: 4px; z-index: 20;
+            height: auto; min-height: 300px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        .module.center .module-content { opacity: 1; filter: none; pointer-events: auto; }
+
+        /* RIGHT COLUMN */
+        .module.audio   { left: 1120px; top: 200px; width: 450px; }
+        .module.contact { left: 1120px; top: 800px; }
+
+        .tag {
+            display: inline-block;
+            border: 1px solid #555;
+            color: #aaa;
+            padding: 4px 8px;
+            font-size: 0.8rem;
+            margin-right: 6px;
+            margin-top: 6px;
+            background: #222;
+        }
+
+        /* --- UI OVERLAY --- */
+        #ui-layer {
+            position: fixed;
+            bottom: 20px; 
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px; /* Reduced Gap */
+            pointer-events: none;
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px; /* Reduced Gap */
+            pointer-events: auto;
+        }
+
+        .ctrl-btn {
+            background: #222;
+            color: #fff;
+            border: 1px solid #666;
+            width: 28px; /* Smaller Size */
+            height: 28px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+            transition: background 0.2s;
+        }
+
+        .ctrl-btn:hover { background: #444; border-color: #fff; }
+
+        .hint {
+            background: rgba(0,0,0,0.9);
+            padding: 5px 12px; /* Smaller Padding */
+            border: 1px solid #fff;
+            border-radius: 20px;
+            font-size: 0.7rem; /* Smaller Font */
+            text-align: center;
+            pointer-events: auto;
+            white-space: nowrap;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer">
+        <div class="hint">PATCH 'CV' TO 'IN' • DRAG MODULES • SCROLL TO ZOOM</div>
+        <div class="controls">
+            <button class="ctrl-btn" id="zoom-out">-</button>
+            <button class="ctrl-btn" id="zoom-reset" style="width: auto; padding: 0 10px;">FIT</button>
+            <button class="ctrl-btn" id="zoom-in">+</button>
+        </div>
+    </div>
+
+    <!-- Zoom/Pan Viewport -->
+    <div id="viewport">
+        <div class="rack-container" id="rack">
+            
+            <!-- SVG LAYER -->
+            <svg class="cable-layer" id="cable-svg"></svg>
+
+            <!-- PHOTO MODULE -->
+            <div class="module visual" id="mod-visual">
+                <h2>
+                    VISUAL 
+                    <div class="jack-container">IN <div class="jack in" id="in-visual" data-type="in" data-parent="mod-visual"></div> <div class="led"></div></div>
+                </h2>
+                <div class="module-content" style="text-align: center;">
+                    <img src="richi.jpg" alt="Portrait" style="width: 100%; border-radius: 4px; border: 1px solid #555; filter: grayscale(100%); transition: 0.5s;">
+                    <p style="margin-top: 10px; font-size: 0.8rem; color: #888;">// ARTIST PORTRAIT</p>
+                </div>
+            </div>
+
+            <!-- CENTER MODULE (SOURCE) -->
+            <div class="module center" id="mod-master">
+                <h1 style="border:none; font-size: 2rem; margin-bottom: 0.5rem; justify-content: center;">RICHARD BRU</h1>
+                <p style="color: #888; letter-spacing: 1px; margin-bottom: 3rem; font-weight: 600;">MASTER CLOCK</p>
+                
+                <!-- Output Jacks -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; width: 100%;">
+                    <div style="text-align: center;">
+                        <div style="font-size: 0.8rem; margin-bottom: 8px; color: #aaa;">CV 1</div>
+                        <div class="jack out" id="out-1" data-type="out"></div>
+                    </div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 0.8rem; margin-bottom: 8px; color: #aaa;">CV 2</div>
+                        <div class="jack out" id="out-2" data-type="out"></div>
+                    </div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 0.8rem; margin-bottom: 8px; color: #aaa;">CV 3</div>
+                        <div class="jack out" id="out-3" data-type="out"></div>
+                    </div>
+                    <div style="text-align: center;">
+                        <div style="font-size: 0.8rem; margin-bottom: 8px; color: #aaa;">CV 4</div>
+                        <div class="jack out" id="out-4" data-type="out"></div>
+                    </div>
+                    <!-- Extra Jack for Photo -->
+                    <div style="text-align: center; grid-column: span 2; margin-top: 10px;">
+                         <div style="font-size: 0.8rem; margin-bottom: 8px; color: #aaa;">CV 5</div>
+                        <div class="jack out" id="out-5" data-type="out"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PROFILE MODULE -->
+            <div class="module profile" id="mod-profile">
+                <h2>
+                    PROFILE 
+                    <div class="jack-container">IN <div class="jack in" id="in-profile" data-type="in" data-parent="mod-profile"></div> <div class="led"></div></div>
+                </h2>
+                <div class="module-content">
+                    <p><strong>FOCUS:</strong> Sound design, Music production, Instrument building and Modular Synthesis.</p>
+                    <br>
+                    <p style="font-size: 1rem; color: #bbb;">// chasing soundscapes and grooves</p>
+                    <br>
+                    <div style="border-top: 1px dashed #444; padding-top: 10px; font-size: 0.9rem; color: #888;">
+                        <p style="margin-bottom: 5px; color: #aaa;"><strong>INSTRUMENTS</strong></p>
+                        <p style="margin-bottom: 5px;">Classical Guitar, Modular Synthesizer</p>
+                        <p style="margin-bottom: 15px;">DAWs: Ableton, Logic Pro, Pro Tools</p>
+                        
+                        <p>LANGUAGES: English, French, German</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AUDIO MODULE -->
+            <div class="module audio" id="mod-audio">
+                <h2>
+                    OUTPUT
+                    <div class="jack-container">IN <div class="jack in" id="in-audio" data-type="in" data-parent="mod-audio"></div> <div class="led"></div></div>
+                </h2>
+                <div class="module-content">
+                    <div style="margin-bottom: 2rem;">
+                        <h3>A. SOUND DESIGN FOR VISUAL MEDIA</h3>
+                        <br>
+                        <div style="display: flex; gap: 15px; flex-wrap: wrap;">
+                            <a href="#">[ DEMO REEL ]</a>
+                            <a href="#">[ SCHOOL PROJECT ]</a>
+                        </div>
+                    </div>
+
+                    <div style="border-top: 2px dashed #444; padding-top: 1.5rem;">
+                        <h3>B. MUSIC AND SOUNDSCAPES</h3>
+                        <p style="margin-bottom: 1rem;">Live patch recordings & generative ambient.</p>
+                        
+                        <ul style="list-style: none; padding-left: 0; font-size: 0.9rem;">
+                            <li style="margin-bottom: 8px;"><a href="#">> TRACK_01.mp3</a></li>
+                            <li style="margin-bottom: 8px;"><a href="#">> TRACK_02.mp3</a></li>
+                            <li style="margin-bottom: 8px;"><a href="#">> TRACK_03.mp3</a></li>
+                            <li style="margin-bottom: 8px;"><a href="#">> TRACK_04.mp3</a></li>
+                            <li><a href="#">> TRACK_05.mp3</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CLUB MODULE -->
+            <div class="module club" id="mod-club">
+                <h2>
+                    COMMUNITY
+                    <div class="jack-container">IN <div class="jack in" id="in-club" data-type="in" data-parent="mod-club"></div> <div class="led"></div></div>
+                </h2>
+                <div class="module-content">
+                    <h3 style="border:none; font-size: 1.1rem; color: var(--cable-3);">Berklee Exp. Music Club</h3>
+                    <p style="margin-top: 0.5rem; font-size: 1rem;">
+                        <strong>ROLE:</strong> Vice-President & Treasurer<br>
+                        Noise shows, circuit bending workshops, guest speakers, and jam sessions.
+                    </p>
+                    <br>
+                    <a href="mailto:richard.bru@berklee.edu">PATCH IN -></a>
+                </div>
+            </div>
+
+            <!-- CONTACT MODULE -->
+            <div class="module contact" id="mod-contact">
+                <h2>
+                    CONTACT
+                    <div class="jack-container">IN <div class="jack in" id="in-contact" data-type="in" data-parent="mod-contact"></div> <div class="led"></div></div>
+                </h2>
+                <div class="module-content">
+                    <p>Available for freelance sound design and collaborations.</p>
+                    <br>
+                    <p><strong>SIGNAL:</strong><br><a href="mailto:richard.bru@berklee.edu">richard.bru@berklee.edu</a></p>
+                    <br>
+                    <p><strong>SOCIAL:</strong><br><a href="#">@richard_bru</a></p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- CONSTANTS ---
+        const RACK_W = 1600; 
+        const RACK_H = 1200;
+        
+        // --- STATE ---
+        let viewState = {
+            scale: 1,
+            x: 0, y: 0,
+            isPanning: false,
+            panStartX: 0, panStartY: 0,
+            initialX: 0, initialY: 0
+        };
+
+        let modState = {
+            isDragging: false,
+            activeModule: null,
+            dragStartX: 0, dragStartY: 0,
+            initialLeft: 0, initialTop: 0
+        };
+
+        const viewport = document.getElementById('viewport');
+        const rack = document.getElementById('rack');
+
+        // --- VIEWPORT HELPERS ---
+        function getMinScale() {
+            // Ensure full rack is visible
+            const widthRatio = window.innerWidth / RACK_W;
+            const heightRatio = window.innerHeight / RACK_H;
+            return Math.min(widthRatio, heightRatio) * 0.9; // 0.9 for safety margin
+        }
+
+        function constrainView() {
+            const minScale = getMinScale();
+            // Allow zooming out a bit further than 'fit' to see boundaries if desired
+            const effectiveMin = minScale; 
+            
+            if (viewState.scale < effectiveMin) viewState.scale = effectiveMin;
+            if (viewState.scale > 3) viewState.scale = 3;
+
+            const currentRackW = RACK_W * viewState.scale;
+            const currentRackH = RACK_H * viewState.scale;
+            
+            // Limit panning so rack doesn't leave screen
+            // If Rack < Window, center it (x=0, y=0)
+            if (currentRackW < window.innerWidth) {
+                viewState.x = 0;
+            } else {
+                const maxX = (currentRackW - window.innerWidth) / 2;
+                if (viewState.x > maxX) viewState.x = maxX;
+                if (viewState.x < -maxX) viewState.x = -maxX;
+            }
+
+            if (currentRackH < window.innerHeight) {
+                viewState.y = 0;
+            } else {
+                const maxY = (currentRackH - window.innerHeight) / 2;
+                if (viewState.y > maxY) viewState.y = maxY;
+                if (viewState.y < -maxY) viewState.y = -maxY;
+            }
+        }
+
+        function updateTransform() {
+            constrainView();
+            viewport.style.transform = `translate(${viewState.x}px, ${viewState.y}px) scale(${viewState.scale})`;
+        }
+
+        // --- INTERACTION HANDLERS ---
+        document.addEventListener('mousedown', (e) => {
+            if (e.target.closest('button')) return;
+            if (e.target.classList.contains('jack')) return;
+            
+            const module = e.target.closest('.module');
+            
+            if (module && !e.target.closest('a')) {
+                modState.isDragging = true;
+                modState.activeModule = module;
+                modState.dragStartX = e.clientX;
+                modState.dragStartY = e.clientY;
+                const style = window.getComputedStyle(module);
+                modState.initialLeft = parseFloat(style.left);
+                modState.initialTop = parseFloat(style.top);
+                module.style.zIndex = 100;
+            } else {
+                viewState.isPanning = true;
+                document.querySelector('.rack-container').classList.add('grabbing');
+                viewState.panStartX = e.clientX;
+                viewState.panStartY = e.clientY;
+                viewState.initialX = viewState.x;
+                viewState.initialY = viewState.y;
+            }
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (modState.isDragging && modState.activeModule) {
+                const dx = e.clientX - modState.dragStartX;
+                const dy = e.clientY - modState.dragStartY;
+                const adjustedDx = dx / viewState.scale;
+                const adjustedDy = dy / viewState.scale;
+
+                modState.activeModule.style.left = `${modState.initialLeft + adjustedDx}px`;
+                modState.activeModule.style.top = `${modState.initialTop + adjustedDy}px`;
+
+                redrawCables();
+
+            } else if (viewState.isPanning) {
+                const dx = e.clientX - viewState.panStartX;
+                const dy = e.clientY - viewState.panStartY;
+                viewState.x = viewState.initialX + dx;
+                viewState.y = viewState.initialY + dy;
+                updateTransform();
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (modState.isDragging) {
+                if (modState.activeModule) modState.activeModule.style.zIndex = "";
+                modState.isDragging = false;
+                modState.activeModule = null;
+            }
+            if (viewState.isPanning) {
+                viewState.isPanning = false;
+                document.querySelector('.rack-container').classList.remove('grabbing');
+            }
+        });
+
+        // --- CURSOR-FOCUSED ZOOM ---
+        document.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            
+            const zoomSpeed = 0.1;
+            const direction = e.deltaY > 0 ? -1 : 1;
+            const oldScale = viewState.scale;
+            let newScale = oldScale + (direction * zoomSpeed);
+
+            const minScale = getMinScale();
+            if (newScale < minScale) newScale = minScale;
+            if (newScale > 3) newScale = 3;
+
+            const mx = e.clientX - window.innerWidth / 2;
+            const my = e.clientY - window.innerHeight / 2;
+
+            const wx = (mx - viewState.x) / oldScale;
+            const wy = (my - viewState.y) / oldScale;
+
+            viewState.x = mx - (wx * newScale);
+            viewState.y = my - (wy * newScale);
+            viewState.scale = newScale;
+
+            updateTransform();
+            redrawCables();
+        }, { passive: false });
+
+        document.addEventListener('touchstart', (e) => {
+            if (e.target.closest('button') || e.target.classList.contains('jack')) return;
+            if (e.touches.length === 1) {
+                const touch = e.touches[0];
+                const module = e.target.closest('.module');
+
+                if (module && !e.target.closest('a')) {
+                    modState.isDragging = true;
+                    modState.activeModule = module;
+                    modState.dragStartX = touch.clientX;
+                    modState.dragStartY = touch.clientY;
+                    const style = window.getComputedStyle(module);
+                    modState.initialLeft = parseFloat(style.left);
+                    modState.initialTop = parseFloat(style.top);
+                    module.style.zIndex = 100;
+                } else {
+                    viewState.isPanning = true;
+                    viewState.panStartX = touch.clientX;
+                    viewState.panStartY = touch.clientY;
+                    viewState.initialX = viewState.x;
+                    viewState.initialY = viewState.y;
+                }
+            }
+        }, {passive: false});
+
+        document.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 1) {
+                e.preventDefault();
+                const touch = e.touches[0];
+                
+                if (modState.isDragging) {
+                    const dx = touch.clientX - modState.dragStartX;
+                    const dy = touch.clientY - modState.dragStartY;
+                    const adjustedDx = dx / viewState.scale;
+                    const adjustedDy = dy / viewState.scale;
+                    modState.activeModule.style.left = `${modState.initialLeft + adjustedDx}px`;
+                    modState.activeModule.style.top = `${modState.initialTop + adjustedDy}px`;
+                    redrawCables();
+                } else if (viewState.isPanning) {
+                    const dx = touch.clientX - viewState.panStartX;
+                    const dy = touch.clientY - viewState.panStartY;
+                    viewState.x = viewState.initialX + dx;
+                    viewState.y = viewState.initialY + dy;
+                    updateTransform();
+                }
+            }
+        }, {passive: false});
+
+        document.addEventListener('touchend', () => {
+             if (modState.activeModule) modState.activeModule.style.zIndex = "";
+             modState.isDragging = false;
+             modState.activeModule = null;
+             viewState.isPanning = false;
+        });
+
+        // --- CABLE & PATCHING LOGIC ---
+        const patchState = {
+            activeSource: null,
+            patches: [] 
+        };
+        const colors = ['#ff3366', '#33cc33', '#33ccff', '#ffcc00', '#aa33ff'];
+        const jacks = document.querySelectorAll('.jack');
+        const svgLayer = document.getElementById('cable-svg');
+
+        jacks.forEach(jack => {
+            const handleInteract = (e) => {
+                e.stopPropagation();
+                e.preventDefault(); 
+                handleJackClick(jack);
+            };
+            jack.addEventListener('mousedown', handleInteract);
+            jack.addEventListener('touchstart', handleInteract);
+        });
+
+        function handleJackClick(jack) {
+            const type = jack.dataset.type;
+            const id = jack.id;
+
+            const existingPatchIndex = patchState.patches.findIndex(p => p.targetId === id || p.sourceId === id);
+            if (existingPatchIndex !== -1) {
+                unpatch(existingPatchIndex);
+                return;
+            }
+
+            if (type === 'out') {
+                if (patchState.activeSource === jack) {
+                    deselectSource();
+                } else {
+                    deselectSource();
+                    patchState.activeSource = jack;
+                    jack.classList.add('active-source');
+                }
+            } else if (type === 'in' && patchState.activeSource) {
+                createPatch(patchState.activeSource, jack);
+                deselectSource();
+            }
+        }
+
+        function deselectSource() {
+            if (patchState.activeSource) {
+                patchState.activeSource.classList.remove('active-source');
+                patchState.activeSource = null;
+            }
+        }
+
+        function createPatch(sourceJack, targetJack) {
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.classList.add('cable-line');
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            path.setAttribute('stroke', color);
+            
+            const removeHandler = (e) => {
+                 e.stopPropagation();
+                 e.preventDefault();
+                 const idx = patchState.patches.findIndex(p => p.cableElement === path);
+                 if (idx !== -1) unpatch(idx);
+            };
+            path.addEventListener('mousedown', removeHandler);
+            path.addEventListener('touchstart', removeHandler);
+
+            svgLayer.appendChild(path);
+
+            patchState.patches.push({
+                sourceId: sourceJack.id,
+                targetId: targetJack.id,
+                cableElement: path,
+                color: color
+            });
+
+            // UPDATE JACK VISUALS
+            sourceJack.style.setProperty('--plug-color', color);
+            sourceJack.classList.add('plugged');
+            targetJack.style.setProperty('--plug-color', color);
+            targetJack.classList.add('plugged');
+
+            drawCable(sourceJack, targetJack, path);
+            powerModule(targetJack.dataset.parent, true);
+        }
+
+        function unpatch(index) {
+            const patch = patchState.patches[index];
+            if (patch.cableElement) patch.cableElement.remove();
+            
+            // RESET JACK VISUALS
+            const sourceJack = document.getElementById(patch.sourceId);
+            const targetJack = document.getElementById(patch.targetId);
+            
+            if (sourceJack) {
+                sourceJack.classList.remove('plugged');
+                sourceJack.style.removeProperty('--plug-color');
+            }
+            if (targetJack) {
+                targetJack.classList.remove('plugged');
+                targetJack.style.removeProperty('--plug-color');
+                powerModule(targetJack.dataset.parent, false);
+            }
+            
+            patchState.patches.splice(index, 1);
+        }
+
+        function powerModule(moduleId, isOn) {
+            const module = document.getElementById(moduleId);
+            if (module) {
+                if (isOn) {
+                    module.classList.add('patched');
+                    // Special behavior for visual module
+                    if(moduleId === 'mod-visual') {
+                        const img = module.querySelector('img');
+                        if(img) img.style.filter = 'grayscale(0%)';
+                    }
+                } else {
+                    module.classList.remove('patched');
+                    if(moduleId === 'mod-visual') {
+                        const img = module.querySelector('img');
+                        if(img) img.style.filter = 'grayscale(100%)';
+                    }
+                }
+            }
+        }
+
+        function redrawCables() {
+            patchState.patches.forEach(patch => {
+                const sourceElem = document.getElementById(patch.sourceId);
+                const targetElem = document.getElementById(patch.targetId);
+                if (sourceElem && targetElem) {
+                    drawCable(sourceElem, targetElem, patch.cableElement);
+                }
+            });
+        }
+
+        function drawCable(sourceElem, targetElem, pathElem) {
+            const rackRect = rack.getBoundingClientRect();
+            const r1 = sourceElem.getBoundingClientRect();
+            const r2 = targetElem.getBoundingClientRect();
+            const scale = viewState.scale;
+
+            const x1 = (r1.left + r1.width / 2 - rackRect.left) / scale;
+            const y1 = (r1.top + r1.height / 2 - rackRect.top) / scale;
+            const x2 = (r2.left + r2.width / 2 - rackRect.left) / scale;
+            const y2 = (r2.top + r2.height / 2 - rackRect.top) / scale;
+
+            const centerX = RACK_W / 2;
+            const centerY = RACK_H / 2;
+            const distance = Math.sqrt(Math.pow(x2-x1, 2) + Math.pow(y2-y1, 2));
+
+            const factor = 0.6; 
+
+            let v1x = x1 - centerX;
+            let v1y = y1 - centerY;
+            const l1 = Math.sqrt(v1x*v1x + v1y*v1y) || 1;
+            v1x /= l1; v1y /= l1;
+
+            let v2x = x2 - centerX;
+            let v2y = y2 - centerY;
+            const l2 = Math.sqrt(v2x*v2x + v2y*v2y) || 1;
+            v2x /= l2; v2y /= l2;
+
+            const cp1x = x1 + (v1x * distance * factor);
+            const cp1y = y1 + (v1y * distance * factor);
+
+            const cp2x = x2 + (v2x * distance * factor);
+            const cp2y = y2 + (v2y * distance * factor);
+
+            const d = `M ${x1} ${y1} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${x2} ${y2}`;
+            pathElem.setAttribute('d', d);
+        }
+
+        // --- INIT & UTILS ---
+        window.addEventListener('resize', () => {
+            updateTransform();
+            redrawCables();
+        });
+
+        document.getElementById('zoom-in').addEventListener('click', () => {
+            viewState.scale += 0.2; updateTransform(); redrawCables();
+        });
+        document.getElementById('zoom-out').addEventListener('click', () => {
+            viewState.scale -= 0.2; updateTransform(); redrawCables();
+        });
+        document.getElementById('zoom-reset').addEventListener('click', () => {
+            // Updated to fit view perfectly
+            viewState.scale = getMinScale(); 
+            viewState.x = 0; viewState.y = 0; 
+            updateTransform(); redrawCables();
+        });
+
+        // Initialize
+        viewState.scale = Math.max(0.7, getMinScale());
+        updateTransform();
+
+        // Easter Egg
+        setTimeout(() => {
+            if (patchState.patches.length === 0) {
+                const firstOut = document.getElementById('out-1');
+                firstOut.classList.add('active-source');
+                setTimeout(() => firstOut.classList.remove('active-source'), 1000);
+                setTimeout(() => firstOut.classList.add('active-source'), 2000);
+                setTimeout(() => firstOut.classList.remove('active-source'), 3000);
+            }
+        }, 3000);
+
+    </script>
+</body>
+</html>
