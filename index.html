@@ -4,348 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Richard Bru | Patchable System</title>
-    <style>
-        /* --- RESET & VARS --- */
-        :root {
-            --bg-color: #1a1a1a;
-            --rack-bg: #121212;
-            --module-bg: #2a2a2a;
-            --text-color: #f0f0f0;
-            --accent-color: #ffffff;
-            --border-color: #666;
-            --screw-color: #b0b0b0;
-            
-            /* Cable Colors */
-            --cable-1: #ff3366; /* Pink */
-            --cable-2: #33cc33; /* Green */
-            --cable-3: #33ccff; /* Blue */
-            --cable-4: #ffcc00; /* Yellow */
-            --cable-5: #aa33ff; /* Purple */
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            user-select: none;
-            -webkit-user-drag: none;
-        }
-
-        body {
-            /* Minimalist Sans-Serif Stack */
-            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-            background-color: var(--rack-bg);
-            color: var(--text-color);
-            line-height: 1.5;
-            overflow: hidden;
-            width: 100vw;
-            height: 100vh;
-            cursor: default;
-            letter-spacing: 0.5px;
-        }
-
-        a {
-            color: var(--cable-4);
-            text-decoration: none;
-            border-bottom: 1px dotted var(--cable-4);
-            transition: 0.2s;
-            pointer-events: auto;
-            cursor: pointer;
-        }
-
-        a:hover {
-            color: #fff;
-            border-bottom: 1px solid #fff;
-            text-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
-        }
-
-        /* --- VIEWPORT WRAPPER --- */
-        #viewport {
-            width: 100%;
-            height: 100%;
-            overflow: visible;
-            transform-origin: center center;
-            will-change: transform; 
-        }
-
-        /* --- RACK CONTAINER --- */
-        .rack-container {
-            position: absolute;
-            width: 1600px;
-            height: 1200px;
-            left: 50%;
-            top: 50%;
-            transform: translate(-50%, -50%);
-            
-            /* Rail texture */
-            background-image: 
-                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
-            background-size: 50px 50px;
-            border: 4px solid #333; 
-            background-color: #0f0f0f;
-            cursor: grab;
-        }
-
-        .rack-container.grabbing {
-            cursor: grabbing;
-        }
-
-        /* --- CABLES (SVG LAYER) --- */
-        .cable-layer {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 5; 
-            pointer-events: none;
-        }
-
-        .cable-line {
-            fill: none;
-            stroke-width: 8;
-            stroke-linecap: round;
-            filter: drop-shadow(0px 5px 5px rgba(0,0,0,0.6));
-            transition: stroke-dashoffset 1s ease-out;
-            cursor: pointer;
-            pointer-events: stroke;
-            opacity: 0.9;
-        }
-
-        .cable-line:hover {
-            stroke-width: 12;
-            filter: drop-shadow(0px 0px 8px rgba(255,255,255,0.6));
-            opacity: 1;
-        }
-
-        /* --- MODULE STYLES --- */
-        .module {
-            background: var(--module-bg);
-            border: 2px solid var(--border-color);
-            padding: 2rem;
-            position: absolute;
-            z-index: 10;
-            box-shadow: 10px 10px 30px rgba(0,0,0,0.6);
-            width: 380px; 
-            min-height: 250px;
-            transition: border-color 0.3s, box-shadow 0.3s;
-            cursor: grab;
-            
-            font-size: 1rem; 
-            
-            /* Screws Visuals */
-            background-image: 
-                radial-gradient(circle at 12px 12px, var(--screw-color) 3px, #000 4px, transparent 5px),
-                radial-gradient(circle at calc(100% - 12px) 12px, var(--screw-color) 3px, #000 4px, transparent 5px),
-                radial-gradient(circle at 12px calc(100% - 12px), var(--screw-color) 3px, #000 4px, transparent 5px),
-                radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), var(--screw-color) 3px, #000 4px, transparent 5px);
-        }
-
-        .module:active {
-            cursor: grabbing;
-            z-index: 100;
-        }
-
-        .module h2, .module h3 {
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            margin-bottom: 1.5rem;
-            border-bottom: 2px solid #555;
-            padding-bottom: 0.8rem;
-            color: #fff;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 1.2rem; 
-            font-weight: 700;
-        }
-
-        /* --- POWER STATES --- */
-        .module-content {
-            opacity: 0.3;
-            filter: blur(3px) grayscale(100%);
-            transition: opacity 0.6s ease, filter 0.6s ease;
-            pointer-events: none;
-        }
-        
-        .module.patched {
-            border-color: #fff;
-            box-shadow: 0 0 30px rgba(255, 255, 255, 0.15);
-        }
-
-        .module.patched .module-content {
-            opacity: 1;
-            filter: blur(0) grayscale(0%);
-            pointer-events: auto;
-        }
-
-        .module.patched h2 {
-            text-shadow: 0 0 15px rgba(255, 255, 255, 0.8);
-            border-bottom-color: #fff;
-        }
-
-        .led {
-            width: 14px;
-            height: 14px;
-            background: #330000;
-            border-radius: 50%;
-            border: 2px solid #000;
-            box-shadow: inset 0 0 2px #000;
-            transition: background 0.2s;
-        }
-        .module.patched .led {
-            background: #ff0000;
-            box-shadow: 0 0 15px #ff0000, inset 0 0 4px #fff;
-        }
-
-        /* --- JACKS --- */
-        .jack-container {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            font-size: 0.8rem;
-            color: #999;
-            font-weight: 600;
-        }
-
-        .jack {
-            display: inline-block; 
-            width: 32px; 
-            height: 32px;
-            border: 4px solid #888;
-            border-radius: 50%;
-            background: #111;
-            position: relative;
-            cursor: crosshair;
-            transition: transform 0.1s, border-color 0.2s;
-            box-shadow: inset 2px 2px 5px #000;
-            pointer-events: auto; 
-            z-index: 20;
-        }
-
-        .jack::after {
-            content: '';
-            position: absolute;
-            top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
-            width: 14px; height: 14px;
-            background: #000;
-            border-radius: 50%;
-            border: 1px solid #333;
-            transition: background 0.2s, box-shadow 0.2s;
-        }
-
-        .jack.plugged {
-            border-color: #eee;
-        }
-        
-        .jack.plugged::after {
-            background: var(--plug-color, #fff);
-            box-shadow: 0 0 8px var(--plug-color, #fff);
-            border-color: rgba(255,255,255,0.5);
-        }
-
-        .jack:hover {
-            transform: scale(1.1);
-            border-color: #fff;
-        }
-
-        .jack.active-source {
-            border-color: #ffcc00;
-            animation: pulse 1s infinite;
-        }
-
-        @keyframes pulse {
-            0% { box-shadow: 0 0 0 0 rgba(255, 204, 0, 0.7); }
-            70% { box-shadow: 0 0 0 8px rgba(255, 204, 0, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(255, 204, 0, 0); }
-        }
-
-        /* --- POSITIONS (3-Column Layout) --- */
-        /* Canvas 1600x1200. Center 800x600 */
-
-        /* LEFT COLUMN */
-        .module.profile { left: 100px; top: 200px; }
-        .module.club    { left: 100px; top: 800px; }
-
-        /* CENTER COLUMN */
-        .module.visual  { left: 610px; top: 100px; } 
-        .module.center  { 
-            left: 610px; top: 550px;
-            text-align: center; border-width: 4px; z-index: 20;
-            height: auto; min-height: 300px;
-            display: flex; flex-direction: column; justify-content: center; align-items: center;
-        }
-        .module.center .module-content { opacity: 1; filter: none; pointer-events: auto; }
-
-        /* RIGHT COLUMN */
-        .module.audio   { left: 1120px; top: 200px; width: 450px; }
-        .module.contact { left: 1120px; top: 800px; }
-
-        .tag {
-            display: inline-block;
-            border: 1px solid #555;
-            color: #aaa;
-            padding: 4px 8px;
-            font-size: 0.8rem;
-            margin-right: 6px;
-            margin-top: 6px;
-            background: #222;
-        }
-
-        /* --- UI OVERLAY --- */
-        #ui-layer {
-            position: fixed;
-            bottom: 20px; 
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 200;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px; /* Reduced Gap */
-            pointer-events: none;
-        }
-
-        .controls {
-            display: flex;
-            gap: 8px; /* Reduced Gap */
-            pointer-events: auto;
-        }
-
-        .ctrl-btn {
-            background: #222;
-            color: #fff;
-            border: 1px solid #666;
-            width: 28px; /* Smaller Size */
-            height: 28px;
-            border-radius: 4px;
-            font-size: 0.8rem;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
-            transition: background 0.2s;
-        }
-
-        .ctrl-btn:hover { background: #444; border-color: #fff; }
-
-        .hint {
-            background: rgba(0,0,0,0.9);
-            padding: 5px 12px; /* Smaller Padding */
-            border: 1px solid #fff;
-            border-radius: 20px;
-            font-size: 0.7rem; /* Smaller Font */
-            text-align: center;
-            pointer-events: auto;
-            white-space: nowrap;
-            letter-spacing: 0.5px;
-            font-weight: 600;
-        }
-
-    </style>
+    <!-- Link to external stylesheet -->
+    <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
@@ -373,7 +33,8 @@
                     <div class="jack-container">IN <div class="jack in" id="in-visual" data-type="in" data-parent="mod-visual"></div> <div class="led"></div></div>
                 </h2>
                 <div class="module-content" style="text-align: center;">
-                    <img src="richi.jpg" alt="Portrait" style="width: 100%; border-radius: 4px; border: 1px solid #555; filter: grayscale(100%); transition: 0.5s;">
+                    <!-- Updated path to media folder -->
+                    <img src="assets/images/richi.jpg" alt="Portrait" style="width: 100%; border-radius: 4px; border: 1px solid #555; filter: grayscale(100%); transition: 0.5s;">
                     <p style="margin-top: 10px; font-size: 0.8rem; color: #888;">// ARTIST PORTRAIT</p>
                 </div>
             </div>
@@ -437,26 +98,57 @@
                     <div class="jack-container">IN <div class="jack in" id="in-audio" data-type="in" data-parent="mod-audio"></div> <div class="led"></div></div>
                 </h2>
                 <div class="module-content">
+                    
                     <div style="margin-bottom: 2rem;">
-                        <h3>A. SOUND DESIGN FOR VISUAL MEDIA</h3>
-                        <br>
-                        <div style="display: flex; gap: 15px; flex-wrap: wrap;">
-                            <a href="#">[ DEMO REEL ]</a>
-                            <a href="#">[ SCHOOL PROJECT ]</a>
+                        <h3 style="color: #fff; margin-bottom: 15px;">A. VISUAL MEDIA</h3>
+                        
+                        <div style="margin-bottom: 20px;">
+                            <p style="font-size: 0.8rem; margin-bottom: 5px; color: #aaa;">> DEMO REEL</p>
+                            <video width="100%" controls style="border: 1px solid #444; border-radius: 4px;">
+                                <source src="assets/video/DemoReel.mp4" type="video/mp4">
+                                Your browser does not support video.
+                            </video>
+                        </div>
+
+                        <div>
+                            <p style="font-size: 0.8rem; margin-bottom: 5px; color: #aaa;">> SCHOOL PROJECT</p>
+                            <video width="100%" controls style="border: 1px solid #444; border-radius: 4px;">
+                                <source src="assets/video/schooolProject.mp4" type="video/mp4">
+                            </video>
                         </div>
                     </div>
 
                     <div style="border-top: 2px dashed #444; padding-top: 1.5rem;">
-                        <h3>B. MUSIC AND SOUNDSCAPES</h3>
-                        <p style="margin-bottom: 1rem;">Live patch recordings & generative ambient.</p>
+                        <h3 style="color: #fff; margin-bottom: 15px;">B. SOUNDSCAPES</h3>
                         
-                        <ul style="list-style: none; padding-left: 0; font-size: 0.9rem;">
-                            <li style="margin-bottom: 8px;"><a href="#">> TRACK_01.mp3</a></li>
-                            <li style="margin-bottom: 8px;"><a href="#">> TRACK_02.mp3</a></li>
-                            <li style="margin-bottom: 8px;"><a href="#">> TRACK_03.mp3</a></li>
-                            <li style="margin-bottom: 8px;"><a href="#">> TRACK_04.mp3</a></li>
-                            <li><a href="#">> TRACK_05.mp3</a></li>
-                        </ul>
+                        <div style="margin-bottom: 15px;">
+                            <p style="font-family: monospace; color: var(--cable-1); font-size: 0.9rem; margin-bottom: 3px;">> TRACK_01</p>
+                            <audio controls style="width: 100%; height: 25px;">
+                                <source src="assets/audio/track_01.mp3" type="audio/mpeg">
+                            </audio>
+                        </div>
+
+                        <div style="margin-bottom: 15px;">
+                            <p style="font-family: monospace; color: var(--cable-2); font-size: 0.9rem; margin-bottom: 3px;">> TRACK_02</p>
+                            <audio controls style="width: 100%; height: 25px;">
+                                <source src="assets/audio/track_02.mp3" type="audio/mpeg">
+                            </audio>
+                        </div>
+
+                        <div style="margin-bottom: 15px;">
+                            <p style="font-family: monospace; color: var(--cable-3); font-size: 0.9rem; margin-bottom: 3px;">> TRACK_03</p>
+                            <audio controls style="width: 100%; height: 25px;">
+                                <source src="assets/audio/track_03.mp3" type="audio/mpeg">
+                            </audio>
+                        </div>
+
+                        <div style="margin-bottom: 0px;">
+                            <p style="font-family: monospace; color: var(--cable-4); font-size: 0.9rem; margin-bottom: 3px;">> TRACK_04</p>
+                            <audio controls style="width: 100%; height: 25px;">
+                                <source src="assets/audio/track_04.mp3" type="audio/mpeg">
+                            </audio>
+                        </div>
+
                     </div>
                 </div>
             </div>
@@ -489,7 +181,7 @@
                     <br>
                     <p><strong>SIGNAL:</strong><br><a href="mailto:richard.bru@berklee.edu">richard.bru@berklee.edu</a></p>
                     <br>
-                    <p><strong>SOCIAL:</strong><br><a href="#">@richard_bru</a></p>
+                    <p><strong>INSTAGRAM:</strong><br><a href="https://www.instagram.com/richard_bru/?hl=en">@richard_bru</a></p>
                 </div>
             </div>
 
@@ -497,9 +189,10 @@
     </div>
 
     <script>
-        // --- CONSTANTS ---
-        const RACK_W = 1600; 
-        const RACK_H = 1200;
+    // --- CONSTANTS ---
+        const RACK_W = 3200; // Use a large fixed value for the virtual space
+        const RACK_H = 2400; // Use a large fixed value for the virtual space
+
         
         // --- STATE ---
         let viewState = {
@@ -513,6 +206,9 @@
         let modState = {
             isDragging: false,
             activeModule: null,
+            // --- FOCUS MODULE ADDITION ---
+            focusedModule: null, // Track the module currently "on top"
+            // -----------------------------
             dragStartX: 0, dragStartY: 0,
             initialLeft: 0, initialTop: 0
         };
@@ -521,6 +217,8 @@
         const rack = document.getElementById('rack');
 
         // --- VIEWPORT HELPERS ---
+        // ... (getMinScale and constrainView functions remain unchanged) ...
+
         function getMinScale() {
             // Ensure full rack is visible
             const widthRatio = window.innerWidth / RACK_W;
@@ -562,8 +260,26 @@
             constrainView();
             viewport.style.transform = `translate(${viewState.x}px, ${viewState.y}px) scale(${viewState.scale})`;
         }
+        
+        // --- MODULE FOCUS FUNCTION (NEW) ---
+        // Sets the z-index of a module to 100 to bring it to the front, and resets the previous one.
+        function focusModule(module) {
+            // 1. Reset the previous focused module
+            if (modState.focusedModule && modState.focusedModule !== module) {
+                // Reset z-index to a default value (e.g., 10) so it's below dragging modules (100) and cables (SVG layer).
+                modState.focusedModule.style.zIndex = 10; 
+            }
+            
+            // 2. Set the new module as focused
+            modState.focusedModule = module;
+            
+            // 3. Bring the new module to the front (100)
+            module.style.zIndex = 100;
+        }
+        // -----------------------------------
 
         // --- INTERACTION HANDLERS ---
+        // We modify mousedown to call focusModule() on click.
         document.addEventListener('mousedown', (e) => {
             if (e.target.closest('button')) return;
             if (e.target.classList.contains('jack')) return;
@@ -571,6 +287,11 @@
             const module = e.target.closest('.module');
             
             if (module && !e.target.closest('a')) {
+                // --- FOCUS CHANGE ---
+                focusModule(module); // <--- NEW: Bring the module to the front on click
+                // --------------------
+
+                // DRAGGING LOGIC
                 modState.isDragging = true;
                 modState.activeModule = module;
                 modState.dragStartX = e.clientX;
@@ -578,7 +299,7 @@
                 const style = window.getComputedStyle(module);
                 modState.initialLeft = parseFloat(style.left);
                 modState.initialTop = parseFloat(style.top);
-                module.style.zIndex = 100;
+                // module.style.zIndex = 100; // REMOVED: focusModule handles this now
             } else {
                 viewState.isPanning = true;
                 document.querySelector('.rack-container').classList.add('grabbing');
@@ -588,6 +309,8 @@
                 viewState.initialY = viewState.y;
             }
         });
+
+        // ... (All other functions, including mousemove, mouseup, wheel, touch events, and patching logic, remain unchanged) ...
 
         document.addEventListener('mousemove', (e) => {
             if (modState.isDragging && modState.activeModule) {
@@ -612,43 +335,53 @@
 
         document.addEventListener('mouseup', () => {
             if (modState.isDragging) {
-                if (modState.activeModule) modState.activeModule.style.zIndex = "";
+                // If a module was dragged, keep its zIndex high (handled by focusModule)
+                // We only need to clear the activeModule state if it was being dragged.
                 modState.isDragging = false;
-                modState.activeModule = null;
+                modState.activeModule = null; 
             }
             if (viewState.isPanning) {
                 viewState.isPanning = false;
                 document.querySelector('.rack-container').classList.remove('grabbing');
             }
         });
-
-        // --- CURSOR-FOCUSED ZOOM ---
+        
+      // --- CURSOR-FOCUSED ZOOM (FINAL FIX) ---
         document.addEventListener('wheel', (e) => {
             e.preventDefault();
             
-            const zoomSpeed = 0.1;
+            const zoomSpeed = 0.03; // Your adjusted sensitivity
             const direction = e.deltaY > 0 ? -1 : 1;
             const oldScale = viewState.scale;
             let newScale = oldScale + (direction * zoomSpeed);
 
             const minScale = getMinScale();
+            // Cap the new scale to ensure it stays within bounds
             if (newScale < minScale) newScale = minScale;
             if (newScale > 3) newScale = 3;
 
-            const mx = e.clientX - window.innerWidth / 2;
-            const my = e.clientY - window.innerHeight / 2;
+            // Stop processing if the scale didn't actually change (e.g., hit the boundary)
+            if (newScale === oldScale) return; 
 
+            // Calculate the cursor position relative to the center of the viewport
+            const mx = e.clientX - (window.innerWidth / 2);
+            const my = e.clientY - (window.innerHeight / 2);
+
+            // Calculate the position relative to the rack, at the old scale
             const wx = (mx - viewState.x) / oldScale;
             const wy = (my - viewState.y) / oldScale;
 
+            // Calculate new position to keep the content under the cursor
             viewState.x = mx - (wx * newScale);
             viewState.y = my - (wy * newScale);
+            
             viewState.scale = newScale;
 
             updateTransform();
             redrawCables();
         }, { passive: false });
 
+        
         document.addEventListener('touchstart', (e) => {
             if (e.target.closest('button') || e.target.classList.contains('jack')) return;
             if (e.touches.length === 1) {
@@ -656,6 +389,9 @@
                 const module = e.target.closest('.module');
 
                 if (module && !e.target.closest('a')) {
+                    // --- FOCUS CHANGE FOR TOUCH ---
+                    focusModule(module); 
+                    // ------------------------------
                     modState.isDragging = true;
                     modState.activeModule = module;
                     modState.dragStartX = touch.clientX;
@@ -663,7 +399,7 @@
                     const style = window.getComputedStyle(module);
                     modState.initialLeft = parseFloat(style.left);
                     modState.initialTop = parseFloat(style.top);
-                    module.style.zIndex = 100;
+                    // module.style.zIndex = 100; // REMOVED
                 } else {
                     viewState.isPanning = true;
                     viewState.panStartX = touch.clientX;
@@ -698,7 +434,7 @@
         }, {passive: false});
 
         document.addEventListener('touchend', () => {
-             if (modState.activeModule) modState.activeModule.style.zIndex = "";
+             // We do not reset zIndex here; focusModule handles the zIndex management.
              modState.isDragging = false;
              modState.activeModule = null;
              viewState.isPanning = false;
@@ -712,7 +448,8 @@
         const colors = ['#ff3366', '#33cc33', '#33ccff', '#ffcc00', '#aa33ff'];
         const jacks = document.querySelectorAll('.jack');
         const svgLayer = document.getElementById('cable-svg');
-
+        // ... (rest of patching logic remains unchanged) ...
+        
         jacks.forEach(jack => {
             const handleInteract = (e) => {
                 e.stopPropagation();
@@ -895,10 +632,17 @@
             updateTransform(); redrawCables();
         });
 
-        // Initialize
-        viewState.scale = Math.max(0.7, getMinScale());
+      // Initialize
+        // --- FIX: Calculate the perfect scale to fit all modules ---
+        viewState.scale = getMinScale(); // Calculate the optimal scale to fit
+        viewState.x = 0; viewState.y = 0; // Center the view
         updateTransform();
-
+        
+        // Ensure the cables are drawn after the scale is set
+        setTimeout(redrawCables, 50);
+        
+        // --- Delay initial drawing of cables to ensure everything is in place ---
+        setTimeout(redrawCables, 50);
         // Easter Egg
         setTimeout(() => {
             if (patchState.patches.length === 0) {
@@ -911,5 +655,6 @@
         }, 3000);
 
     </script>
+
 </body>
 </html>

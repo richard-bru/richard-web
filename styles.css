@@ -1,0 +1,369 @@
+/* --- RESET & VARS --- */
+:root {
+    --bg-color: #1a1a1a;
+    --rack-bg: #121212;
+    --module-bg: #2a2a2a;
+    --text-color: #f0f0f0;
+    --accent-color: #ffffff;
+    --border-color: #666;
+    --screw-color: #b0b0b0;
+    
+    /* Cable Colors */
+    --cable-1: #ff3366; /* Pink */
+    --cable-2: #33cc33; /* Green */
+    --cable-3: #33ccff; /* Blue */
+    --cable-4: #ffcc00; /* Yellow */
+    --cable-5: #aa33ff; /* Purple */
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+body {
+    /* Minimalist Sans-Serif Stack */
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    /* REMOVED: background-color: var(--rack-bg); */
+    background-color: #0f0f0f; /* Set base background color */
+    color: var(--text-color);
+    line-height: 1.5;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    cursor: default;
+    letter-spacing: 0.5px;
+    
+    /* --- NEW: RACK GRID ON THE BODY --- */
+    background-image: 
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 50px 50px;
+    /* ---------------------------------- */
+}
+
+a {
+    color: var(--cable-4);
+    text-decoration: none;
+    border-bottom: 1px dotted var(--cable-4);
+    transition: 0.2s;
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+a:hover {
+    color: #fff;
+    border-bottom: 1px solid #fff;
+    text-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
+}
+
+/* --- VIEWPORT WRAPPER --- */
+#viewport {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    transform-origin: center center;
+    will-change: transform; 
+}
+
+/* --- RACK CONTAINER (Final version to fill screen) --- */
+.rack-container {
+    /* Set a very large size for the virtual drag space */
+    width: 3200px;  /* Match RACK_W constant */
+    height: 2400px; /* Match RACK_H constant */
+    
+    /* Center this large virtual space initially on the screen */
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%); /* Crucial for initial centering */
+    
+    /* Rail texture is now on the body */
+    background-color: transparent !important; /* <-- FINAL FIX: GUARANTEE NO BACKGROUND */
+    cursor: grab;
+}
+
+.rack-container.grabbing {
+    cursor: grabbing;
+}
+
+/* --- CABLES (SVG LAYER) --- */
+/* --- CABLES (SVG LAYER) --- */
+.cable-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    /* FIX: Set the SVG layer size to match the JavaScript RACK_W/RACK_H constants */
+    width: 3200px;  /* Should match RACK_W constant */
+    height: 2400px; /* Should match RACK_H constant */
+    
+    /* Ensure the SVG layer covers the entire virtual rack space */
+    pointer-events: none;
+    z-index: 5; 
+}
+/* REMOVE width: 100%; and height: 100%; if they are still inside the block */
+
+.cable-line {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    filter: drop-shadow(0px 5px 5px rgba(0,0,0,0.6));
+    transition: stroke-dashoffset 1s ease-out;
+    cursor: pointer;
+    pointer-events: stroke;
+    opacity: 0.9;
+}
+
+.cable-line:hover {
+    stroke-width: 12;
+    filter: drop-shadow(0px 0px 8px rgba(255,255,255,0.6));
+    opacity: 1;
+}
+
+/* --- MODULE STYLES --- */
+.module {
+    background: var(--module-bg);
+    border: 2px solid var(--border-color);
+    padding: 2rem;
+    position: absolute;
+    z-index: 10;
+    box-shadow: 10px 10px 30px rgba(0,0,0,0.6);
+    width: 600px; /* NEW: Increased module width */
+    min-height: 500px; /* NEW: Increased module height */
+    transition: border-color 0.3s, box-shadow 0.3s;
+    cursor: grab;
+    
+    font-size: 1rem; 
+
+    /* Screws Visuals - NOW CORRECTLY INSIDE THE .module BLOCK */
+    background-image: 
+        radial-gradient(circle at 12px 12px, var(--screw-color) 3px, '#000' 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 12px) 12px, var(--screw-color) 3px, '#000' 4px, transparent 5px),
+        radial-gradient(circle at 12px calc(100% - 12px), var(--screw-color) 3px, '#000' 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), var(--screw-color) 3px, '#000' 4px, transparent 5px); 
+        /* <-- Note the quotes around '#000' */
+} /* <--- CLOSING BRACE IS NOW HERE */
+
+.module:active {
+    cursor: grabbing;
+    z-index: 100;
+}
+
+
+.module h2, .module h3 {
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 1.5rem;
+    border-bottom: 2px solid #555;
+    padding-bottom: 0.8rem;
+    color: #fff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 1.2rem; 
+    font-weight: 700;
+}
+
+/* --- POWER STATES --- */
+.module-content {
+    opacity: 0.3;
+    filter: blur(3px) grayscale(100%);
+    transition: opacity 0.6s ease, filter 0.6s ease;
+    pointer-events: none;
+}
+
+.module.patched {
+    border-color: #fff;
+    box-shadow: 0 0 30px rgba(255, 255, 255, 0.15);
+}
+
+.module.patched .module-content {
+    opacity: 1;
+    filter: blur(0) grayscale(0%);
+    pointer-events: auto;
+}
+
+.module.patched h2 {
+    text-shadow: 0 0 15px rgba(255, 255, 255, 0.8);
+    border-bottom-color: #fff;
+}
+
+.led {
+    width: 14px;
+    height: 14px;
+    background: #330000;
+    border-radius: 50%;
+    border: 2px solid #000;
+    box-shadow: inset 0 0 2px #000;
+    transition: background 0.2s;
+}
+.module.patched .led {
+    background: #ff0000;
+    box-shadow: 0 0 15px #ff0000, inset 0 0 4px #fff;
+}
+
+/* --- JACKS --- */
+.jack-container {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.8rem;
+    color: #999;
+    font-weight: 600;
+}
+
+.jack {
+    display: inline-block; 
+    width: 32px; 
+    height: 32px;
+    border: 4px solid #888;
+    border-radius: 50%;
+    background: #111;
+    position: relative;
+    cursor: crosshair;
+    transition: transform 0.1s, border-color 0.2s;
+    box-shadow: inset 2px 2px 5px #000;
+    pointer-events: auto; 
+    z-index: 20;
+}
+
+.jack::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 14px; height: 14px;
+    background: #000;
+    border-radius: 50%;
+    border: 1px solid #333;
+    transition: background 0.2s, box-shadow 0.2s;
+}
+
+.jack.plugged {
+    border-color: #eee;
+}
+
+.jack.plugged::after {
+    background: var(--plug-color, #fff);
+    box-shadow: 0 0 8px var(--plug-color, #fff);
+    border-color: rgba(255,255,255,0.5);
+}
+
+.jack:hover {
+    transform: scale(1.1);
+    border-color: #fff;
+}
+
+.jack.active-source {
+    border-color: #ffcc00;
+    animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(255, 204, 0, 0.7); }
+    70% { box-shadow: 0 0 0 8px rgba(255, 204, 0, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(255, 204, 0, 0); }
+}
+
+/* --- POSITIONS (3-Column Layout) - FINAL SPREAD --- */
+/* Canvas 3200x2400 Virtual Space */
+
+/* LEFT COLUMN - Shifted further left */
+.module.profile { 
+    left: 200px; /* Moved further right */
+    top: 500px;  /* Centered higher */
+}
+.module.club    { 
+    left: 100px; 
+    top: 1300px; /* Centered lower */
+}
+
+/* CENTER COLUMN - Shifted further right */
+.module.visual  { 
+    left: 2100px; /* Adjusted to be more central in the viewport */
+    top: 300px; 
+} 
+.module.center  { 
+    left: 1300px; 
+    top: 800px; /* Centered nicely */
+    text-align: center; border-width: 4px; z-index: 20;
+    height: auto; min-height: 300px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+}
+.module.center .module-content { opacity: 1; filter: none; pointer-events: auto; }
+
+/* RIGHT COLUMN - Shifted further right */
+.module.audio   { 
+    left: 3000px; /* Moved much further right for spacing */
+    top: 500px; 
+    width: 1000px; 
+}
+.module.contact { 
+    left: 1200px; 
+    top: 1600px; 
+}
+
+.tag {
+    display: inline-block;
+    border: 1px solid #555;
+    color: #aaa;
+    padding: 4px 8px;
+    font-size: 0.8rem;
+    margin-right: 6px;
+    margin-top: 6px;
+    background: #222;
+}
+
+/* --- UI OVERLAY --- */
+#ui-layer {
+    position: fixed;
+    bottom: 20px; 
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px; /* Reduced Gap */
+    pointer-events: none;
+}
+
+.controls {
+    display: flex;
+    gap: 8px; /* Reduced Gap */
+    pointer-events: auto;
+}
+
+.ctrl-btn {
+    background: #222;
+    color: #fff;
+    border: 1px solid #666;
+    width: 28px; /* Smaller Size */
+    height: 28px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+    transition: background 0.2s;
+}
+
+.ctrl-btn:hover { background: #444; border-color: #fff; }
+
+.hint {
+    background: rgba(0,0,0,0.9);
+    padding: 5px 12px; /* Smaller Padding */
+    border: 1px solid #fff;
+    border-radius: 20px;
+    font-size: 0.7rem; /* Smaller Font */
+    text-align: center;
+    pointer-events: auto;
+    white-space: nowrap;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+}
